@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Копилка</title>
+<meta name="robots" content="noindex,nofollow"><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..600&family=Unbounded:wght@400..600&display=swap">
+<style>
+:root{--ink:#1b1b1a;--mute:#6f6e6a;--line:#e6e5e1;--soft:#f5f4f1;--blue:#1b1b1a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#fff;color:var(--ink);font:400 16px/1.45 Onest,Helvetica,Arial,sans-serif;overflow-x:clip}
+.w{max-width:560px;margin:auto;padding:0 22px}
+h2{font-size:24px;line-height:1.1;margin:0}
+input,select,button{font:inherit;font-size:16px;min-height:48px;border:0;border-radius:14px;padding:0 14px;color:inherit}
+button{cursor:pointer;font-weight:500}
+:focus-visible{outline:2px solid #4a5d7e;outline-offset:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root{--ink:#23272e;--mute:#6b717b;--line:#eceef0;--soft:#f3f4f6;--acc:#4a5d7e}</style></head><body>
+<style>
+h1{font-size:16px;font-weight:500;margin:26px 0 34px}
+.card{padding:0;margin:0 0 38px}
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:15px}
+#editT,#ed{background:none;font-weight:400;padding:0;font-size:15px;min-height:44px;color:var(--mute);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px}
+#target{font-size:clamp(46px,15vw,76px);font-weight:500;line-height:1.05;white-space:nowrap;letter-spacing:-.045em}
+.bar{height:4px;border-radius:2px;background:var(--line);margin:26px 0 14px;overflow:hidden}
+#lvl{height:100%;width:0;background:var(--ink);transition:width .8s cubic-bezier(.2,.8,.3,1)}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px;color:var(--mute)}
+.sum b{display:block;font-size:18px;font-weight:500;white-space:nowrap;color:var(--ink)}
+.sum div:last-child{text-align:right}
+form{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) 72px}
+input,select{background:var(--soft);border-radius:10px}button{border-radius:10px}input::placeholder{color:var(--mute)}
+#note,#add,.hint{grid-column:1/-1}
+#add{background:var(--ink);color:#fff}
+.hint{font-size:13px;min-height:20px;margin:0;color:var(--mute)}
+#tform{margin-top:14px;grid-template-columns:minmax(0,1fr) auto}#tform button,#gb,#gc,#copy{background:var(--soft);color:var(--ink)}
+</style>
+<main class="w"><h1>Копилка</h1>
+<section class="card hero"><div class="top"><span>Цель</span><button id="editT" type="button">Изменить сумму</button></div>
+<div id="target">60 млн ₸</div>
+<form id="tform" hidden><label class="sr" for="tval">Новая сумма цели</label><input id="tval" inputmode="text" placeholder="Например, 65 млн" autocomplete="off"><button>Сохранить</button></form>
+<div id="dots" aria-hidden="true"></div>
+<div class="sum"><div>Накоплено <span id="pct">0%</span><b id="have">0 ₸</b></div><div>Осталось<b id="left">60 000 000 ₸</b></div></div>
+<p id="per"></p></section>
+<section class="card pay"><form id="dep"><label class="sr" for="amt">Сколько заработала</label><input id="amt" placeholder="Сколько добавить" autocomplete="off"><label class="sr" for="cur">Валюта</label><select id="cur"><option>₸</option><option>€</option></select>
+<label class="sr" for="note">За что</label><input id="note" placeholder="За что (можно пусто)" maxlength="80" autocomplete="off">
+<button id="add">Пополнить</button><p class="hint" id="hint" aria-live="polite">Можно писать 150к, 1,5 млн или 150 000</p></form></section>
+<style>
+main{padding-bottom:80px}.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;color:var(--mute);font-size:15px}
+h3{display:flex;justify-content:space-between;gap:10px;font-size:18px;font-weight:600;margin:0;padding-bottom:9px;border-bottom:1px solid var(--ink)}h3 span{white-space:nowrap}ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+li label{flex:1;display:flex;align-items:center;gap:13px;min-height:50px;padding:7px 0;cursor:pointer}
+li input{appearance:none;flex:none;width:21px;height:21px;min-height:0;padding:0;margin:0;background:none;border:1.5px solid #a9a8a3;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+li input:checked{background:var(--ink);border-color:var(--ink)}li input:checked::after{content:"";width:4px;height:9px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:translateY(-1px) rotate(45deg)}
+.t{flex:1;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px}.t b{font-weight:400}.t small{font-size:14px;color:var(--mute)}.t i{display:inline-flex;gap:5px;width:100%}.t img{width:17px;height:12.75px;border-radius:2px;display:block;filter:saturate(.7);box-shadow:0 0 0 .5px #0003}
+.a{white-space:nowrap;color:var(--mute);font-size:15px}.done .t b{text-decoration:line-through;color:var(--mute)}
+.x{background:none;width:40px;min-height:44px;padding:0;flex:none;font-size:19px;font-weight:400;color:var(--mute)}#goals:not(.on) .x{display:none}
+.trip>h3{margin-bottom:16px}.trip>div{margin-bottom:22px}.trip h3 h3,.trip div h3{font-size:15px;font-weight:500;color:var(--mute);border-color:var(--line);padding-bottom:6px}
+#goal{grid-template-columns:minmax(0,1fr)}#copy{width:100%}.s{color:var(--mute);font-size:13px;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:12px;padding:4px 16px;display:flex;align-items:center;gap:12px;font-size:14px;min-height:48px}#toast button{background:none;color:#fff;text-decoration:underline;padding:0 4px}
+body{background:#f3f4f6!important}
+h1{font-size:15px;color:var(--mute);font-weight:400;margin:22px 4px 14px}
+.w{padding:0 14px;max-width:520px}
+.card{background:#fff;border-radius:24px;padding:20px 20px 10px;margin-bottom:12px}
+.hero{padding:16px 20px 24px}#target{font-weight:400;font-size:clamp(46px,14.5vw,68px)}
+.bar{height:6px;border-radius:3px;margin:22px 0 16px}#lvl{background:var(--acc);border-radius:3px}
+.sum b{font-size:17px;margin-top:1px}
+.hero{background:#202b45;color:#fff}.hero .top,.hero #editT,.hero .sum,#per{color:#b9c3d8}.hero .sum b{color:#fff}.hero :focus-visible{outline-color:#fff}
+#target{font-family:Unbounded,Onest,sans-serif;font-size:clamp(34px,11.2vw,54px);line-height:1.2;letter-spacing:-.04em}
+#dots{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;margin:20px 0 22px}
+#dots i{aspect-ratio:1;border-radius:50%;background:linear-gradient(90deg,#ffb596 var(--f,0%),#36425f var(--f,0%));transition:transform .3s}
+#dots i.new{animation:pop .5s backwards}@keyframes pop{0%{transform:scale(.2)}60%{transform:scale(1.25)}}
+#per{font-size:13px;margin:16px 0 0}#tform button{background:#ffb596;color:#202b45}#tform input{color:var(--ink)}
+.trip{background:#e2ebf7}.g-b{background:#f7e6e8}.trip li,.g-b li,.trip .s{border-color:#20304a1c}.trip,.g-b{--mute:#545d6b;--line:#20304a22}.trip li input:not(:checked),.g-b li input:not(:checked){background:#fff}
+li input{transition:transform .15s}li input:active{transform:scale(.85)}
+.pay{padding:12px}input,select,button{border-radius:14px}
+#amt:placeholder-shown~#note,#gt:placeholder-shown~#ga,#gt:placeholder-shown~#gb,#amt:placeholder-shown~.hint{display:none}
+#add,#gb{background:var(--ink);color:#fff}.hint{padding:0 6px 4px}
+.hd{margin:22px 6px 6px;font-size:14px}#editT,#ed{font-size:14px;text-decoration:none}
+h3{font-size:16px;font-weight:500;border:0;padding-bottom:4px}h3 span{color:var(--mute);font-weight:400;font-size:15px}
+li{border:0;border-top:1px solid var(--line)}ul li:first-child{border-top:0}
+li label{min-height:46px;padding:6px 0}.a{font-size:14px}
+li input{border-color:#c3c7cd;width:22px;height:22px}li input:checked{background:var(--acc);border-color:var(--acc)}
+.trip>h3{margin-bottom:10px}.trip>div{margin-bottom:12px}.trip div h3{font-size:14px;font-weight:400;padding-bottom:2px}.trip div h3 span{font-size:14px}
+.t img{width:16px;height:12px;filter:saturate(.55)}
+.new{padding:12px}details{padding:4px 20px!important}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}details[open] summary::after{transform:rotate(225deg)}details[open]{padding-bottom:14px!important}
+textarea{width:100%;height:220px;font:14px/1.5 inherit;padding:12px;border-radius:10px;background:#f5f4f1;color:inherit;border:0}
+</style>
+<div class="hd"><span id="cnt"></span><button id="ed" type="button">Изменить список</button></div>
+<div id="goals"><p class="s">Загружаю…</p></div>
+<section class="card new"><form id="goal"><label class="sr" for="gt">Название цели</label><input id="gt" placeholder="Добавить цель" maxlength="120" autocomplete="off"><label class="sr" for="ga">Сумма цели</label><input id="ga" placeholder="Сумма, если знаешь: 2 млн" autocomplete="off"><button id="gb">Добавить цель</button><button id="gc" type="button" hidden>Отмена</button></form></section>
+<details class="card"><summary>Пост для канала</summary><button id="copy" type="button">Скопировать текст</button>
+<p class="s">Скопируется текст: сумма, полоска прогресса и цели с галочками, без истории пополнений.</p><textarea id="out" aria-label="Текст для канала" readonly hidden></textarea></details>
+<details class="card"><summary>История пополнений</summary><ul id="log"></ul></details>
+<details class="card"><summary>Копия данных</summary><p class="s" id="where"></p>
+<form id="bk" style="grid-template-columns:minmax(0,1fr)"><button id="bc" type="button" style="background:#f3f4f6">Скопировать всё</button><label class="sr" for="bt">Код копии</label><textarea id="bt" style="height:96px" placeholder="Вставь сюда код, чтобы загрузить цели"></textarea><button style="background:#f3f4f6">Загрузить из кода</button></form></details>
+</main><div id="toast" role="status" hidden><span></span><button type="button">Вернуть</button></div>
+<script>{
+const $=i=>document.getElementById(i),RATE=500,nf=n=>Math.round(n).toLocaleString('ru-RU').replace(/\s/g,'\u00a0')+'\u00a0₸';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const FL={"id": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWlkIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2U3MDAxMSIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMjQwaDY0MHYyNDBIMFoiLz4KPC9zdmc+Cg==", "sg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLXNnIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2VkMjkzOSIgZD0iTTAgMGg2NDB2MjQwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTE2MC4zIDMyYTg4LjMgODguMyAwIDEgMCAwIDE3NiA5Ni43IDk2LjcgMCAwIDEgMC0xNzZtNDAuMSAxNC4zTDIxMy45IDg4bC0zNS40LTI1LjdoNDMuOEwxODYuOSA4OHptNDguMiAzNUwyNjIgMTIzbC0zNS40LTI1LjhoNDMuOEwyMzUgMTIzek0yMzAuMiAxMzhsMTMuNSA0MS42LTM1LjQtMjUuN2g0My44bC0zNS40IDI1Ljd6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0ibTE3MC42IDEzOCAxMy41IDQxLjYtMzUuNC0yNS43aDQzLjhMMTU3IDE3OS42em0tMTguNC01Ni43IDEzLjUgNDEuNy0zNS40LTI1LjhoNDMuOEwxMzguNyAxMjN6Ii8+Cjwvc3ZnPgo=", "my": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLW15IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2MwMCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMzQuM2g2NDBWNDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2MwMCIgZD0iTTAgNjguNmg2NDBWNDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMTAyLjloNjQwVjQ4MEgweiIvPgogIDxwYXRoIGZpbGw9IiNjMDAiIGQ9Ik0wIDEzNy4xaDY0MFY0ODBIMHoiLz4KICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMCAxNzEuNGg2NDBWNDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2MwMCIgZD0iTTAgMjA1LjdoNjQwVjQ4MEgweiIvPgogIDxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0wIDI0MGg2NDB2MjQwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2MwMCIgZD0iTTAgMjYwaDMxOXYxNC4zaDMyMVY0ODBIMHoiLz4KICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMCAzMDguNmg2NDBWNDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2MwMCIgZD0iTTAgMzQyLjloNjQwVjQ4MEgweiIvPgogIDxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0wIDM3Ny4xaDY0MFY0ODBIMHoiLz4KICA8cGF0aCBmaWxsPSIjYzAwIiBkPSJNMCA0MTEuNGg2NDBWNDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgNDQ1LjdoNjQwVjQ4MEgweiIvPgogIDxwYXRoIGZpbGw9IiMwMDYiIGQ9Ik0wIDBoMzIwdjI3NC4zSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZjMCIgZD0ibTIxNS4zIDU4IDcuMSA0OC4zTDI0OS43IDY2IDIzNSAxMTIuNCAyNzcuMiA4OGwtMzMuNCAzNS41IDQ4LjYtMy45LTQ1LjQgMTcuNiA0NS40IDE3LjYtNDguNi0zLjkgMzMuNCAzNS42TDIzNSAxNjJsMTQuNyA0Ni41LTI3LjMtNDAuNC03IDQ4LjItNy4xLTQ4LjItMjcuMyA0MC40IDE0LjYtNDYuNS00MiAyNC41IDMzLjMtMzUuNi00OC42IDQgNDUuNC0xNy43LTQ1LjQtMTcuNiA0OC42IDRMMTUzLjUgODhsNDIuMSAyNC41TDE4MSA2NmwyNy4zIDQwLjR6bS0zOS41IDJhODQuMyA4NC4zIDAgMSAwIDAgMTU0LjIgOTQuOSA5NC45IDAgMSAxIDAtMTU0LjEiLz4KPC9zdmc+Cg==", "fr": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWZyIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iIzAwMjY1NCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIxMy4zIDBINjQwdjQ4MEgyMTMuM3oiLz4KICA8cGF0aCBmaWxsPSIjY2UxMTI2IiBkPSJNNDI2LjcgMEg2NDB2NDgwSDQyNi43eiIvPgo8L3N2Zz4K", "mc": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLW1jIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2Utd2lkdGg9IjFwdCI+CiAgICA8cGF0aCBmaWxsPSIjZjMxODMwIiBkPSJNMCAwaDY0MHY0ODBIMHoiLz4KICAgIDxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0wIDI0MGg2NDB2MjQwSDB6Ii8+CiAgPC9nPgo8L3N2Zz4K", "ch": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWNoIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2Utd2lkdGg9IjFwdCI+CiAgICA8cGF0aCBmaWxsPSJyZWQiIGQ9Ik0wIDBoNjQwdjQ4MEgweiIvPgogICAgPGcgZmlsbD0iI2ZmZiI+CiAgICAgIDxwYXRoIGQ9Ik0xNzAgMTk1aDMwMHY5MEgxNzB6Ii8+CiAgICAgIDxwYXRoIGQ9Ik0yNzUgOTBoOTB2MzAwaC05MHoiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPgo=", "it": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWl0IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2Utd2lkdGg9IjFwdCI+CiAgICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMCAwaDY0MHY0ODBIMHoiLz4KICAgIDxwYXRoIGZpbGw9IiMwMDkyNDYiIGQ9Ik0wIDBoMjEzLjN2NDgwSDB6Ii8+CiAgICA8cGF0aCBmaWxsPSIjY2UyYjM3IiBkPSJNNDI2LjcgMEg2NDB2NDgwSDQyNi43eiIvPgogIDwvZz4KPC9zdmc+Cg==", "nl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLW5sIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2FlMWMyOCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMTYwaDY0MHYzMjBIMHoiLz4KICA8cGF0aCBmaWxsPSIjMjE0NjhiIiBkPSJNMCAzMjBoNjQwdjE2MEgweiIvPgo8L3N2Zz4K", "be": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWJlIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2Utd2lkdGg9IjFwdCI+CiAgICA8cGF0aCBmaWxsPSIjMDAwMDAxIiBkPSJNMCAwaDY0MHY0ODBIMHoiLz4KICAgIDxwYXRoIGZpbGw9IiNmZmQ5MGMiIGQ9Ik0yMTMuMyAwSDY0MHY0ODBIMjEzLjN6Ii8+CiAgICA8cGF0aCBmaWxsPSIjZjMxODMwIiBkPSJNNDI2LjcgMEg2NDB2NDgwSDQyNi43eiIvPgogIDwvZz4KPC9zdmc+Cg==", "dk": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWRrIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2M4MTAyZSIgZD0iTTAgMGg2NDAuMXY0ODBIMHoiLz4KICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjA1LjcgMGg2OC42djQ4MGgtNjguNnoiLz4KICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMCAyMDUuN2g2NDAuMXY2OC42SDB6Ii8+Cjwvc3ZnPgo=", "se": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLXNlIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iIzAwNTI5MyIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZlY2IwMCIgZD0iTTAgMTkyaDE5MlYwaDk2djE5MmgzNTJ2OTZIMjg4djE5MmgtOTZWMjg4SDB6Ii8+Cjwvc3ZnPgo=", "cz": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWN6IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2Q3MTQxYSIgZD0iTTAgMjQwaDY0MHYyNDBIMHoiLz4KICA8cGF0aCBmaWxsPSIjMTE0NTdlIiBkPSJNMzYwIDI0MCAwIDB2NDgweiIvPgo8L3N2Zz4K", "sk": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLXNrIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2VlMWMyNSIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iIzBiNGVhMiIgZD0iTTAgMGg2NDB2MzIwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg2NDB2MTYwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIyNC41IDM3MC44Yy00My0yMC43LTEwNC42LTYxLjktMTA0LjYtMTQzLjIgMC04MS40IDQtMTE4LjQgNC0xMTguNGgyMDEuM3MzLjkgMzcgMy45IDExOC40UzI2Ny41IDM1MCAyMjQuNSAzNzAuOCIvPgogIDxwYXRoIGZpbGw9IiNlZTFjMjUiIGQ9Ik0yMjQuNSAzNjBjLTM5LjUtMTktOTYtNTYuOC05Ni0xMzEuNHMzLjYtMTA4LjYgMy42LTEwOC42aDE4NC44czMuNSAzNCAzLjUgMTA4LjZjLjEgNzQuNy01Ni40IDExMi40LTk1LjkgMTMxLjQiLz4KICA8cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjMyLjkgMjA5YzEwLjcuMiAzMS42LjYgNTAuMS01LjYgMCAwLS40IDYuNy0uNCAxNC40cy41IDE0LjQuNSAxNC40Yy0xNy01LjctMzguMS01LjgtNTAuMi01Ljd2NDEuMmgtMTYuOHYtNDEuMmMtMTItLjEtMzMuMSAwLTUwLjEgNS43IDAgMCAuNS02LjcuNS0xNC40cy0uNS0xNC40LS41LTE0LjRjMTguNSA2LjIgMzkuNCA1LjggNTAgNS42di0yNS45Yy05LjcgMC0yMy43LjQtMzkuNiA1LjcgMCAwIC41LTYuNi41LTE0LjQgMC03LjctLjUtMTQuNC0uNS0xNC40IDE1LjkgNS4zIDI5LjkgNS44IDM5LjYgNS43LS41LTE2LjQtNS4zLTM3LTUuMy0zN3M5LjkuNyAxMy44LjcgMTMuOC0uNyAxMy44LS43LTQuOCAyMC42LTUuMyAzN2M5LjcuMSAyMy43LS40IDM5LjYtNS43IDAgMC0uNSA2LjctLjUgMTQuNHMuNSAxNC40LjUgMTQuNGExMTkgMTE5IDAgMCAwLTM5LjctNS43djI2eiIvPgogIDxwYXRoIGZpbGw9IiMwYjRlYTIiIGQ9Ik0yMjQuNSAyNjMuM2MtMTkuOSAwLTMwLjUgMjcuNS0zMC41IDI3LjVzLTYtMTMtMjIuMi0xM2MtMTEgMC0xOSA5LjctMjQuMiAxOC44IDIwIDMxLjcgNTEuOSA1MS4zIDc2LjkgNjMuNCAyNS0xMiA1Ny0zMS43IDc2LjktNjMuNC01LjItOS0xMy4yLTE4LjgtMjQuMi0xOC44LTE2LjIgMC0yMi4yIDEzLTIyLjIgMTNzLTEwLjUtMjcuNS0zMC41LTI3LjUiLz4KPC9zdmc+Cg==", "hu": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWh1IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgIDxwYXRoIGZpbGw9IiNjZTI5MzkiIGQ9Ik0wIDBoNjQwdjQ4MEgweiIvPgogICAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMTYwaDY0MHYzMjBIMHoiLz4KICAgIDxwYXRoIGZpbGw9IiM0NzcwNTAiIGQ9Ik0wIDMyMGg2NDB2MTYwSDB6Ii8+CiAgPC9nPgo8L3N2Zz4K", "de": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWRlIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2ZmY2UwMCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iIzAwMDAwMSIgZD0iTTAgMGg2NDB2MjgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2QwMCIgZD0iTTAgMTYwaDY0MHYxNjBIMHoiLz4KPC9zdmc+Cg==", "at": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWF0IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2M4MTAyZSIgZD0iTTAgMGg2NDB2MTYwSDB6bTAgMzIwaDY0MHYxNjBIMHoiLz4KPC9zdmc+Cg==", "ae": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLWFlIiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iIzAwODQzZCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMTYwaDY0MHYzMjBIMHoiLz4KICA8cGF0aCBmaWxsPSIjMDAwMDAxIiBkPSJNMCAzMjBoNjQwdjE2MEgweiIvPgogIDxwYXRoIGZpbGw9IiNjODEwMmUiIGQ9Ik0wIDBoMTYwdjQ4MEgweiIvPgo8L3N2Zz4K", "mu": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLW11IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPGcgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgIDxwYXRoIGZpbGw9IiMwMGEwNGQiIGQ9Ik0wIDBoNjQwdjQ4MEgweiIvPgogICAgPHBhdGggZmlsbD0iIzE1MWY2ZCIgZD0iTTAgMGg2NDB2MzMwSDB6Ii8+CiAgICA8cGF0aCBmaWxsPSIjZWUyNzM3IiBkPSJNMCAwaDY0MHYxMjBIMHoiLz4KICAgIDxwYXRoIGZpbGw9IiNmZmNkMDAiIGQ9Ik0wIDI0MGg2NDB2MTIwSDB6Ii8+CiAgPC9nPgo8L3N2Zz4K", "mv": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJmbGFnLWljb25zLW12IiB2aWV3Qm94PSIwIDAgNjQwIDQ4MCI+CiAgPHBhdGggZmlsbD0iI2QyMTAzNCIgZD0iTTAgMGg2NDB2NDgwSDB6Ii8+CiAgPHBhdGggZmlsbD0iIzAwN2UzYSIgZD0iTTEyMCAxMjBoNDAwdjI0MEgxMjB6Ii8+CiAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMjQwIiByPSI4MCIgZmlsbD0iI2ZmZiIvPgogIDxjaXJjbGUgY3g9IjM4MCIgY3k9IjI0MCIgcj0iODAiIGZpbGw9IiMwMDdlM2EiLz4KPC9zdmc+Cg=="};
+const sh=v=>v>=1e6?(Math.round(v/1e4)/100).toLocaleString('ru-RU')+'\u00a0млн\u00a0₸':v>=1e3?(Math.round(v/100)/10).toLocaleString('ru-RU')+'\u00a0тыс.\u00a0₸':nf(v);
+const codes=d=>String(d.f||'').split(' ').filter(c=>FL[c]),TR={'Лето':'le','Осень':'os','Зима':'zi'};
+function name(d){const t=el('span','t'),n=Math.min(6,+d.s||0);t.append(el('b','',d.t));if(n)t.append(el('small','','×'+n));
+ const c=codes(d);if(c.length){const i=el('i');for(const k of c){const m=el('img');m.src=FL[k];m.alt=k.toUpperCase();i.append(m)}t.append(i)}return t}
+const tg=window.Telegram?.WebApp,cloud=!!(tg?.initData&&tg.isVersionAtLeast?.('6.9')&&tg.CloudStorage);
+try{tg?.ready();tg?.expand();if(tg?.initData){tg.setHeaderColor?.('#f3f4f6');tg.setBackgroundColor?.('#f3f4f6')}}catch{}
+const cs=(m,...a)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('timeout')),9000);tg.CloudStorage[m](...a,(e,r)=>{clearTimeout(t);e?no(Error(e)):ok(r)})});
+const LS='kopilka_';
+const kv=cloud?{async all(){const k=await cs('getKeys'),o={};for(let i=0;i<k.length;i+=100)Object.assign(o,await cs('getItems',k.slice(i,i+100)));return o},set:(k,v)=>cs('setItem',k,v),del:k=>cs('removeItem',k)}
+ :{async all(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS))o[k.slice(LS.length)]=localStorage.getItem(k)}return o},async set(k,v){localStorage.setItem(LS+k,v)},async del(k){localStorage.removeItem(LS+k)}};
+let D={};const subs=[],fire=()=>subs.forEach(f=>f());
+async function load(){const r=await kv.all(),n={};for(const k in r){const m=k.match(/^(goals|deposits|settings)_(.+)$/);if(m)try{n[m[1]+'/'+m[2]]=JSON.parse(r[k])}catch{}}D=n;fire()}
+async function openDb(){const put=async(p,v)=>{await kv.set(p.replace('/','_'),JSON.stringify(v));D[p]=v;fire()};
+ const api={collection:c=>({onSnapshot(f){const g=()=>f({docs:Object.keys(D).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>D[k]}))});subs.push(g);g()}}),
+  doc:p=>({onSnapshot(f){const g=()=>f({exists:!!D[p],data:()=>D[p]});subs.push(g);g()},set:v=>put(p,v),update:v=>put(p,{...D[p],...v}),async delete(){await kv.del(p.replace('/','_'));delete D[p];fire()}})};
+ await load();return api}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db)load().catch(()=>{})});
+let db=null,goals=[],deps=[],target=6e7,edit=null,ready={},undo=null,tt;
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function parse(s){s=s.toLowerCase().replace(/[\s\u00a0₸€]|тг|тенге/g,'').replace(/,/g,'.');
+ const m=s.match(/^(\d[\d.]*)(кк|к|k|тыс\.?|м|m|млн\.?)?$/);if(!m)return NaN;let n=m[1];
+ if((n.match(/\./g)||[]).length>1||(!m[2]&&/^\d{1,3}\.\d{3}$/.test(n)))n=n.replace(/\./g,'');
+ return Math.round(+n*(!m[2]?1:/^(кк|м|m)/.test(m[2])?1e6:1e3))}
+function toast(x,u){clearTimeout(tt);const t=$('toast');t.firstChild.textContent=x;undo=u||null;t.lastChild.hidden=!u;t.hidden=false;tt=setTimeout(()=>t.hidden=true,u?7000:4000)}
+$('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo&&undo()};
+async function save(f){if(!db){toast('Копилка ещё загружается, попробуй через секунду');return false}
+ try{await f();return true}catch(e){toast('Не сохранилось. Проверь интернет и попробуй ещё раз');draw();return false}}
+let was=null;$('dots').innerHTML='<i></i>'.repeat(60);
+function paint(p){[...$('dots').children].forEach((e,i)=>{const f=Math.max(0,Math.min(1,p*60-i)),o=was==null?f:Math.max(0,Math.min(1,was*60-i));e.style.background=f?'':'#36425f';e.style.setProperty('--f',f*100+'%');e.className=f>o?'new':'';e.style.animationDelay=f>o?Math.max(0,i-Math.floor((was||0)*60))*35+'ms':''});if(ready.d)was=p;$('per').textContent=target?'Один кружок: '+sh(target/60):''}
+function hero(){const h=deps.reduce((s,d)=>s+(+d.a||0),0),p=target?h/target:0;
+ $('target').textContent=target?sh(target):'Цель?';$('have').textContent=ready.d?nf(h):'…';$('left').textContent=ready.d?nf(Math.max(0,target-h)):'…';
+ const q=p*100;$('pct').textContent=(q>0&&q<10?(Math.floor(q*10)/10).toLocaleString('ru-RU'):Math.floor(q))+'%';
+ paint(p);return{h,p}}
+function row(d,type){const li=el('li',type=='g'&&d.done?'done':''),b=(c,x,l,f)=>{const e=el('button','x '+c,x);e.type='button';e.setAttribute('aria-label',l);e.onclick=f;return e};
+ if(type=='g'){const l=el('label'),i=el('input');i.type='checkbox';i.id='c-'+d.id;i.checked=!!d.done;i.onchange=()=>save(()=>db.doc('goals/'+d.id).update({done:i.checked}));
+  l.append(i,name(d),el('span','a',d.a?sh(d.a):''));li.append(l,b('e','✎','Изменить: '+d.t,()=>{edit=d;$('gt').value=d.t;$('ga').value=d.a?String(d.a):'';$('gb').textContent='Сохранить';$('gc').hidden=false;$('gt').focus()}))}
+ else{const l=el('div','t',d.n||'Пополнение');l.style.padding='10px 0';l.append(el('div','s',new Date(d.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})));li.append(l,el('span','a','+'+nf(d.a)))}
+ li.append(b('','×','Удалить: '+(d.t||d.n||'пополнение'),async()=>{const{id:k,...v}=d,path=(type=='g'?'goals/':'deposits/')+k;if(await save(()=>db.doc(path).delete()))toast('Удалено',()=>save(()=>db.doc(path).set(v)))}));return li}
+function draw(){hero();const f=document.activeElement?.id;
+ if(ready.g){const box=$('goals');box.replaceChildren();goals.sort((a,b)=>a.o-b.o);let g=null,ul,trip=null;const tot=f=>sh(goals.filter(f).reduce((s,d)=>s+(+d.a||0),0)),head=(x,f)=>{const h=el('h3','',x);h.append(el('span','',tot(f)));return h};
+  for(const d of goals){if(d.g!==g){g=d.g;const k=TR[g],c=el(k?'div':'section',k||(g=='Бьюти'?'card g-b':'card'));ul=el('ul');c.append(head(g||'Новые',x=>x.g===d.g),ul);
+    if(k){if(!trip){trip=el('section','card trip');trip.append(head('Трипы',x=>TR[x.g]));box.append(trip)}trip.append(c)}else box.append(c)}ul.append(row(d,'g'))}
+  if(!goals.length)box.append(el('p','s','Пока пусто. Впиши первую цель ниже или загрузи список в самом низу, в блоке «Копия данных».'));
+  $('cnt').textContent=`Готово ${goals.filter(d=>d.done).length} из ${goals.length}`}
+ if(ready.d){deps.sort((a,b)=>b.at-a.at);$('log').replaceChildren(...(deps.length?deps.map(d=>row(d,'d')):[el('li','s','Здесь появятся твои пополнения.')]))}
+ if(f&&f.startsWith('c-'))$(f)?.focus()}
+const val=()=>parse($('amt').value)*($('cur').value=='€'?RATE:1);
+const hint=()=>{const v=val();$('hint').textContent=!$('amt').value?'Можно писать 150к, 1,5 млн или 150 000':v>0?'Это '+nf(v)+($('cur').value=='€'?' по курсу 500':''):'Сумма не распознана. Пример: 150к'};
+$('amt').oninput=$('cur').onchange=hint;
+$('dep').onsubmit=async e=>{e.preventDefault();const a=val();if(!(a>0)){$('hint').textContent='Впиши сумму, например 150к';$('amt').focus();return}
+ $('add').disabled=true;const k=id(),ok=await save(()=>db.doc('deposits/'+k).set({a,n:$('note').value.trim(),at:Date.now()}));$('add').disabled=false;
+ if(ok){e.target.reset();hint();toast('+'+nf(a)+' в копилке',()=>save(()=>db.doc('deposits/'+k).delete()))}};
+const stop=()=>{edit=null;$('goal').reset();$('gb').textContent='Добавить цель';$('gc').hidden=true};$('gc').onclick=stop;
+$('goal').onsubmit=async e=>{e.preventDefault();const t=$('gt').value.trim(),r=$('ga').value.trim(),a=r?parse(r):0;if(!t){$('gt').focus();return}if(!(a>=0)){toast('Сумма не распознана. Пример: 2 млн');$('ga').focus();return}
+ const E=edit;if(await save(()=>E?db.doc('goals/'+E.id).update({t,a}):db.doc('goals/'+id()).set({t,a,g:'Новые',done:false,o:Date.now()}))){stop();toast(E?'Цель изменена':'Цель добавлена')}};
+$('ed').onclick=()=>{const on=$('goals').classList.toggle('on');$('ed').textContent=on?'Готово':'Изменить список'};
+$('editT').onclick=()=>{const f=$('tform');f.hidden=!f.hidden;if(!f.hidden)$('tval').focus()};
+$('tform').onsubmit=async e=>{e.preventDefault();const a=parse($('tval').value);if(!(a>0)){toast('Сумма не распознана. Пример: 65 млн');return}if(await save(()=>db.doc('settings/main').set({target:a}))){e.target.reset();e.target.hidden=true}};
+$('copy').onclick=async()=>{if(!ready.g||!ready.d){toast('Подожди, данные ещё загружаются');return}const{h,p}=hero(),n=Math.min(10,Math.floor(p*10));
+ const x=`Коплю ${sh(target)}\n${'▰'.repeat(n)}${'▱'.repeat(10-n)} ${$('pct').textContent}\n\nНакоплено: ${nf(h)}\nОсталось: ${nf(Math.max(0,target-h))}\n\n`+goals.map(d=>(d.done?'✓ ':'– ')+d.t).join('\n');
+ try{await navigator.clipboard.writeText(x);toast('Скопировано, вставляй в канал')}catch{$('out').hidden=false;$('out').value=x;$('out').select();toast('Выдели и скопируй текст ниже')}};
+$('where').textContent=cloud?'Всё хранится в твоём Telegram и видно только тебе. Копию держи в «Избранном» на всякий случай.':'Сейчас всё хранится только в этом браузере. Открой копилку через бота в Telegram, чтобы данные были на всех устройствах.';
+$('bc').onclick=async()=>{const x=JSON.stringify(D);try{await navigator.clipboard.writeText(x);toast('Копия скопирована')}catch{$('bt').value=x;$('bt').select();toast('Выдели и скопируй код')}};
+$('bk').onsubmit=async e=>{e.preventDefault();let o;try{o=JSON.parse($('bt').value)}catch{toast('Это не похоже на код копии');return}
+ const ks=Object.keys(o||{}).filter(k=>/^(goals|deposits|settings)\/[\w-]{1,60}$/.test(k)&&o[k]&&typeof o[k]=='object');if(!ks.length){toast('В коде нет целей');return}
+ toast('Загружаю…');if(await save(async()=>{for(const k of ks)await kv.set(k.replace('/','_'),JSON.stringify(o[k]));await load()})){$('bk').reset();toast('Загружено: '+ks.length)}};
+hero();
+(async()=>{const bad=()=>{if(!ready.g)$('goals').replaceChildren(el('p','s','Данные не загрузились. Закрой и открой копилку ещё раз.'))};
+ const to=setTimeout(bad,10000);db=await openDb().catch(()=>null);if(!db){clearTimeout(to);bad();return}
+ const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+ db.collection('goals').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;clearTimeout(to);goals=list(s);ready.g=1;draw()},bad);
+ db.collection('deposits').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;deps=list(s);ready.d=1;draw()},bad);
+ db.doc('settings/main').onSnapshot(s=>{if(s.exists){target=+s.data().target||6e7;hero()}else if(!Object.keys(D).length){target=0;$('tform').hidden=false;$('tval').placeholder='Например, 5 млн';hero()}},()=>{})})();
+}</script>
+</body></html>
