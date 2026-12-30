@@ -4,7 +4,7 @@ const TOKEN = process.env.BOT_TOKEN || '';
 const RURL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const RTOK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const TG = process.env.TG_API || 'https://api.telegram.org';
-const MAX = { jars: 20, members: 20, items: 200, deps: 3000 };
+const MAX = { jars: 20, members: 20, items: 200, deps: 3000, pics: 60 };
 
 class Err extends Error { constructor(msg, code = 400) { super(msg); this.code = code; } }
 
@@ -60,11 +60,17 @@ const date = s => (/^20\d\d-\d\d-\d\d$/.test(s || '') && !isNaN(Date.parse(s)) ?
 const newId = () => crypto.randomBytes(9).toString('base64url');
 // Деньги лежат «кучками»: на цели, на категории или без цели. В общей копилке у каждого свои.
 const pile = (deps, uid, i, g) => deps.filter(x => x && x.u === uid && (x.i || '') === (i || '') && (i || (x.g || '') === (g || ''))).reduce((s, x) => s + x.a, 0);
+const account = (deps, items, c) => deps.filter(x => x && (x.c || '') === (c || '') && !(x.i && items[x.i]?.done)).reduce((s, x) => s + x.a, 0);
 const idOk = s => { if (!/^[\w-]{1,60}$/.test(s || '')) throw new Err('Не найдено', 404); return s; };
 const sh = v => v >= 1e6 ? (Math.round(v / 1e4) / 100).toLocaleString('ru-RU') + ' млн ₸' : Math.round(v).toLocaleString('ru-RU') + ' ₸';
 
-const J = id => 'j:' + id, I = id => `j:${id}:i`, D = id => `j:${id}:d`, M = id => `j:${id}:m`;
+const J = id => 'j:' + id, I = id => `j:${id}:i`, D = id => `j:${id}:d`, M = id => `j:${id}:m`, P = id => `j:${id}:p`;
 
+async function ledger(id) {
+  const [d, i] = await redis([['HVALS', D(id)], ['HGETALL', I(id)]], false), items = obj(i);
+  for (const k in items) items[k] = json(items[k]);
+  return [d.map(json), items];
+}
 async function personal(u) {
   const k = `u:${u.id}:p`;
   let id = await one('GET', k);
@@ -97,7 +103,7 @@ async function jar(u, id, owner) {
   return { ...j, id, m };
 }
 async function dropJar(id, members, code) {
-  await redis([['DEL', J(id), I(id), D(id), M(id), ...(code ? ['i:' + code] : [])], ...members.map(x => ['SREM', `u:${x}:j`, id])]);
+  await redis([['DEL', J(id), I(id), D(id), M(id), P(id), ...(code ? ['i:' + code] : [])], ...members.map(x => ['SREM', `u:${x}:j`, id])]);
 }
 async function leave(uid, j) {
   await redis([['HDEL', M(j.id), uid], ['SREM', `u:${uid}:j`, j.id]]);
@@ -141,9 +147,11 @@ const ops = {
     if (b.i) { const it = json(await one('HGET', I(j.id), idOk(b.i))); if (!it) throw new Err('Эту цель уже удалили', 404); to.i = b.i; to.g = it.g || ''; n = it.t; }
     else if (b.g) { to.g = text(b.g, 40); n = to.g; }
     if (await one('HLEN', D(j.id)) >= MAX.deps) throw new Err('В этой копилке слишком много пополнений');
+    if (j.personal) { const c = text(b.c, 30), w = text(b.w, 80); if (c) to.c = c; if (w) to.w = w; }
     if (b.out) {
-      const has = pile((await one('HVALS', D(j.id))).map(json), u.id, to.i, to.g);
+      const [deps, items] = await ledger(j.id), has = pile(deps, u.id, to.i, to.g);
       if (has < a) throw new Err(`${n ? `На «${n}»` : 'Без цели'} отложено ${sh(Math.max(0, has))}. ${n ? 'Больше снять нельзя' : 'Выбери цель, с которой снять'}`);
+      if (j.personal) { const on = account(deps, items, to.c); if (on < a) throw new Err(`${to.c ? `На счёте «${to.c}»` : 'Без счёта'} ${sh(Math.max(0, on))}. Выбери другой счёт`); }
       a = -a;
     }
     await one('HSET', D(j.id), id, JSON.stringify({ u: u.id, a, n, at: Date.now(), ...to }));
@@ -157,7 +165,8 @@ const ops = {
   async undep(u, b) {
     const j = await jar(u, b.jar), d = json(await one('HGET', D(j.id), idOk(b.id)));
     if (d && d.u !== u.id && j.owner !== u.id) throw new Err('Удалить можно только своё пополнение', 403);
-    if (d && d.a > 0 && pile((await one('HVALS', D(j.id))).map(json), d.u, d.i, d.g) - d.a < 0) throw new Err('Эти деньги уже потрачены. Сначала удали трату');
+    const [deps, items] = await ledger(j.id);
+    if (d && d.a > 0 && (pile(deps, d.u, d.i, d.g) < d.a || (j.personal && !(d.i && items[d.i]?.done) && account(deps, items, d.c) < d.a))) throw new Err('Эти деньги уже потрачены. Сначала удали трату');
     await one('HDEL', D(j.id), b.id);
   },
   async item(u, b) {
@@ -173,7 +182,22 @@ const ops = {
     if (!x.t) throw new Err('Впиши название цели');
     await one('HSET', I(j.id), id, JSON.stringify(x));
   },
-  async unitem(u, b) { const j = await jar(u, b.jar); await one('HDEL', I(j.id), idOk(b.id)); },
+  async unitem(u, b) { const j = await jar(u, b.jar); await redis([['HDEL', I(j.id), idOk(b.id)], ['HDEL', P(j.id), b.id]]); },
+  // Фото целей лежат отдельно, чтобы не грузить их при каждом обновлении. x.p меняется вместе с фото.
+  async pic(u, b) {
+    const j = await jar(u, b.jar), id = idOk(b.id), x = json(await one('HGET', I(j.id), id));
+    if (!x) throw new Err('Эту цель уже удалили', 404);
+    if (!b.data) { delete x.p; await redis([['HSET', I(j.id), id, JSON.stringify(x)], ['HDEL', P(j.id), id]]); return; }
+    if (typeof b.data !== 'string' || b.data.length > 220000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(b.data)) throw new Err('Это фото не подходит. Попробуй другое');
+    if (!x.p && await one('HLEN', P(j.id)) >= MAX.pics) throw new Err('Фото уже максимум: ' + MAX.pics);
+    x.p = newId().slice(0, 8);
+    await redis([['HSET', P(j.id), id, b.data], ['HSET', I(j.id), id, JSON.stringify(x)]]);
+  },
+  async pics(u, b) {
+    const j = await jar(u, b.jar), ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 8).map(idOk);
+    const r = await redis(ids.map(id => ['HGET', P(j.id), id]), false);
+    return { only: true, pics: Object.fromEntries(ids.map((id, n) => [id, r[n]])) };
+  },
   async invite(u, b) {
     const j = await jar(u, b.jar, !!b.reset); if (j.personal) throw new Err('Личную копилку нельзя открыть другим. Создай общую');
     let code = !b.reset && j.code;
@@ -275,7 +299,7 @@ module.exports = async (req, res) => {
     const rk = `r:${u.id}:${Math.floor(Date.now() / 60000)}`, [n] = await redis([['INCR', rk], ['EXPIRE', rk, 120]]);
     if (n > 120) throw new Err('Слишком часто. Подожди минуту', 429);
     const extra = await ops[b.op](u, b);
-    res.status(200).json({ ...(extra?.wiped ? {} : await state(u)), ...extra });
+    res.status(200).json({ ...(extra?.wiped || extra?.only ? {} : await state(u)), ...extra });
   } catch (e) {
     if (!(e instanceof Err)) console.error(e);
     res.status(e instanceof Err ? e.code : 500).json({ error: e instanceof Err ? e.message : 'Что-то сломалось. Попробуй ещё раз' });
