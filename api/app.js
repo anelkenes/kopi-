@@ -1,4 +1,4 @@
-// Сервер копилки: вход по подписи Telegram, данные в Upstash Redis. Без зависимостей.
+// Сервер копилки: вход по личному ключу из ссылки или по подписи Telegram, данные в Upstash Redis. Без зависимостей.
 const crypto = require('crypto');
 const TOKEN = process.env.BOT_TOKEN || '';
 const RURL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
@@ -21,7 +21,25 @@ const one = async (...c) => (await redis([c], false))[0];
 const obj = a => { if (!Array.isArray(a)) return a || {}; const o = {}; for (let i = 0; i < a.length; i += 2) o[a[i]] = a[i + 1]; return o; };
 const json = s => { try { return JSON.parse(s); } catch { return null; } };
 
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+// В базе лежит только хеш ключа, сам ключ есть лишь у владельца ссылки.
+const keyRef = k => { if (!/^[\w-]{43}$/.test(k || '')) throw new Err('Ссылка для входа не работает', 401); return 'a:' + sha(k); };
+async function keyAuth(b) {
+  const id = await one('GET', keyRef(b.key));
+  if (!id) throw new Err('Ссылка для входа не работает', 401);
+  return { id, web: true, name: (await one('HGET', `u:${id}`, 'name')) || 'Без имени' };
+}
+async function start(b, ip) {
+  const name = text(b.name, 40); if (!name) throw new Err('Напиши, как тебя зовут');
+  const ref = keyRef(b.key), day = `n:${sha(ip).slice(0, 20)}:${Math.floor(Date.now() / 864e5)}`;
+  const [n] = await redis([['INCR', day], ['EXPIRE', day, 90000]]);
+  if (n > 40) throw new Err('Слишком много новых копилок с этого адреса. Попробуй завтра', 429);
+  const id = 'w' + newId();
+  if (!(await one('SET', ref, id, 'NX'))) throw new Err('Попробуй ещё раз');
+  await one('HSET', `u:${id}`, 'name', name, 'ref', ref);
+}
 function auth(init) {
+  if (!TOKEN) throw new Err('Открой копилку по обычной ссылке', 401);
   const p = new URLSearchParams(String(init || '')), hash = p.get('hash') || '';
   p.delete('hash');
   const str = [...p].map(([k, v]) => k + '=' + v).sort().join('\n');
@@ -67,7 +85,7 @@ async function state(u) {
   });
   jars.sort((a, b) => b.personal - a.personal || a.created - b.created);
   const s = obj(r[r.length - 1]);
-  return { me: { id: u.id, name: u.name, remind: s.remind === '1', notify: s.notify !== '0' }, jars };
+  return { me: { id: u.id, name: u.name, web: !!u.web, remind: s.remind === '1', notify: s.notify !== '0' }, jars };
 }
 
 async function jar(u, id, owner) {
@@ -97,6 +115,7 @@ async function tg(method, body) {
 let bot;
 const link = async code => { bot = bot || (await tg('getMe')).result?.username; if (!bot) throw new Err('Бот не отвечает. Попробуй позже', 502); return `https://t.me/${bot}?startapp${code ? '=' + code : ''}`; };
 async function send(uid, msg) {
+  if (!TOKEN || !/^\d+$/.test(uid)) return null;
   const url = await link();
   return tg('sendMessage', { chat_id: uid, text: msg, reply_markup: { inline_keyboard: [[{ text: 'Открыть копилку', url }]] } });
 }
@@ -147,7 +166,7 @@ const ops = {
     let code = !b.reset && j.code;
     if (!code) { code = crypto.randomBytes(12).toString('base64url');
       await redis([...(j.code ? [['DEL', 'i:' + j.code]] : []), ['HSET', J(j.id), 'code', code], ['SET', 'i:' + code, j.id]]); }
-    return { link: await link(code) };
+    return u.web ? { code } : { link: await link(code) };
   },
   async peek(u, b) { const j = await invited(b.code); return { peek: { title: j.title, target: +j.target || 0, from: j.m[j.owner] || '', names: Object.values(j.m), joined: !!j.m[u.id], id: j.id } }; },
   async join(u, b) {
@@ -186,12 +205,26 @@ const ops = {
     if (!c.length) throw new Err('В коде нет целей');
     await redis(c); return { open: id };
   },
+  async rename(u, b) {
+    if (!u.web) throw new Err('Имя берётся из Telegram');
+    const name = text(b.name, 40); if (!name) throw new Err('Напиши имя');
+    const ids = await one('SMEMBERS', `u:${u.id}:j`); u.name = name;
+    await redis([['HSET', `u:${u.id}`, 'name', name], ...ids.map(id => ['HSET', M(id), u.id, name])]);
+  },
+  async rekey(u, b) { // новая личная ссылка, старая перестаёт работать
+    if (!u.web) throw new Err('Не найдено', 404);
+    const ref = keyRef(b.next), old = await one('HGET', `u:${u.id}`, 'ref');
+    if (!(await one('SET', ref, u.id, 'NX'))) throw new Err('Попробуй ещё раз');
+    await redis([['HSET', `u:${u.id}`, 'ref', ref], ['DEL', old]]);
+    return { rekeyed: true };
+  },
   async wipe(u) {
     const ids = await one('SMEMBERS', `u:${u.id}:j`), p = await personal(u);
     for (const id of ids) { const [j, m, d] = (await redis([['HGETALL', J(id)], ['HGETALL', M(id)], ['HGETALL', D(id)]], false)).map(obj);
       if (id === p || j.owner === u.id) await dropJar(id, Object.keys(m), j.code);
       else { const own = Object.keys(d).filter(k => json(d[k])?.u === u.id); if (own.length) await one('HDEL', D(id), ...own); await leave(u.id, { id }); } }
-    await redis([['DEL', `u:${u.id}`, `u:${u.id}:p`, `u:${u.id}:j`], ['SREM', 'remind', u.id]]);
+    const ref = u.web && await one('HGET', `u:${u.id}`, 'ref');
+    await redis([['DEL', ...(ref ? [ref] : []), `u:${u.id}`, `u:${u.id}:p`, `u:${u.id}:j`], ['SREM', 'remind', u.id]]);
     return { wiped: true };
   },
 };
@@ -215,10 +248,13 @@ async function cron(req, res) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    if (!TOKEN || !RURL || !RTOK) throw new Err(`Не настроено: ${!TOKEN ? 'BOT_TOKEN' : 'база Upstash Redis'}`, 503);
-    if (req.method === 'GET') return req.query?.cron ? await cron(req, res) : res.status(200).json({ link: await link() });
+    if (!RURL || !RTOK) throw new Err('База ещё не подключена', 503);
+    if (req.method === 'GET') return req.query?.cron ? await cron(req, res) : res.status(200).json({ db: (await one('PING')) === 'PONG' });
     if (req.method !== 'POST') throw new Err('Не найдено', 405);
-    const b = typeof req.body === 'string' ? json(req.body) || {} : req.body || {}, u = auth(b.init);
+    const b = typeof req.body === 'string' ? json(req.body) || {} : req.body || {};
+    const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0];
+    if (b.op === 'start') { await start(b, ip); b.op = 'load'; }
+    const u = b.init ? auth(b.init) : await keyAuth(b);
     if (!Object.hasOwn(ops, b.op)) throw new Err('Не найдено', 404);
     const rk = `r:${u.id}:${Math.floor(Date.now() / 60000)}`, [n] = await redis([['INCR', rk], ['EXPIRE', rk, 120]]);
     if (n > 120) throw new Err('Слишком часто. Подожди минуту', 429);
