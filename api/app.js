@@ -56,6 +56,8 @@ function auth(init) {
 
 const text = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const money = (v, zero) => { const n = Math.round(Number(v)); if (!Number.isFinite(n) || n < (zero ? 0 : 1) || n > 1e12) throw new Err('Проверь сумму'); return n; };
+// Эмодзи через пробел: код страны для флага или сам эмодзи. Остальной текст отбрасывается.
+const emoji = s => text(s, 400).split(' ').filter(x => /^[a-z]{2}$/.test(x) || (x.length <= 30 && /\p{Extended_Pictographic}|\u20e3/u.test(x) && !/[\p{L}<>&"']/u.test(x))).slice(0, 12).join(' ');
 const date = s => (/^20\d\d-\d\d-\d\d$/.test(s || '') && !isNaN(Date.parse(s)) ? s : '');
 const newId = () => crypto.randomBytes(9).toString('base64url');
 // Деньги лежат «кучками»: на цели, на категории или без цели. В общей копилке у каждого свои.
@@ -142,7 +144,7 @@ const ops = {
     await one('HSET', J(j.id), 'title', title, 'target', money(b.target), 'deadline', date(b.deadline));
   },
   async dep(u, b) {
-    const j = await jar(u, b.jar), id = newId(); let a = money(b.a);
+    const j = await jar(u, b.jar), id = newId(), back = Number(b.at) > 1.7e12 && Number(b.at) <= Date.now() ? Math.round(Number(b.at)) : 0; let a = money(b.a); // back: возврат удалённой записи
     const to = {}; let n = text(b.n, 80);
     if (b.i) { const it = json(await one('HGET', I(j.id), idOk(b.i))); if (!it) throw new Err('Эту цель уже удалили', 404); to.i = b.i; to.g = it.g || ''; n = it.t; }
     else if (b.g) { to.g = text(b.g, 40); n = to.g; }
@@ -154,8 +156,8 @@ const ops = {
       if (j.personal) { const on = account(deps, items, to.c); if (on < a) throw new Err(`${to.c ? `На счёте «${to.c}»` : 'Без счёта'} ${sh(Math.max(0, on))}. Выбери другой счёт`); }
       a = -a;
     }
-    await one('HSET', D(j.id), id, JSON.stringify({ u: u.id, a, n, at: Date.now(), ...to }));
-    const others = Object.keys(j.m).filter(x => x !== u.id);
+    await one('HSET', D(j.id), id, JSON.stringify({ u: u.id, a, n, at: back || Date.now(), ...to }));
+    const others = back ? [] : Object.keys(j.m).filter(x => x !== u.id);
     if (others.length) {
       const s = await redis(others.map(x => ['HGET', `u:${x}`, 'notify']), false);
       await Promise.allSettled(others.filter((_, i) => s[i] !== '0').map(x => send(x, `${u.name}: ${a < 0 ? '−' : '+'}${sh(Math.abs(a))}, копилка «${j.title}»`)));
@@ -177,6 +179,7 @@ const ops = {
     if (b.t !== undefined) { x.t = text(b.t, 120); if (!x.t) throw new Err('Впиши название цели'); }
     if (b.a !== undefined) x.a = money(b.a, true);
     if (b.g !== undefined) { const g = text(b.g, 40); if (old && g !== (x.g || '')) x.o = Date.now(); x.g = g; }
+    if (b.f !== undefined) x.f = emoji(b.f);
     if (b.done !== undefined) x.done = !!b.done;
     if (b.in !== undefined) x.in = !!b.in;
     if (!x.t) throw new Err('Впиши название цели');
