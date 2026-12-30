@@ -58,6 +58,8 @@ const text = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').tr
 const money = (v, zero) => { const n = Math.round(Number(v)); if (!Number.isFinite(n) || n < (zero ? 0 : 1) || n > 1e12) throw new Err('Проверь сумму'); return n; };
 const date = s => (/^20\d\d-\d\d-\d\d$/.test(s || '') && !isNaN(Date.parse(s)) ? s : '');
 const newId = () => crypto.randomBytes(9).toString('base64url');
+// Деньги лежат «кучками»: на цели, на категории или без цели. В общей копилке у каждого свои.
+const pile = (deps, uid, i, g) => deps.filter(x => x && x.u === uid && (x.i || '') === (i || '') && (i || (x.g || '') === (g || ''))).reduce((s, x) => s + x.a, 0);
 const idOk = s => { if (!/^[\w-]{1,60}$/.test(s || '')) throw new Err('Не найдено', 404); return s; };
 const sh = v => v >= 1e6 ? (Math.round(v / 1e4) / 100).toLocaleString('ru-RU') + ' млн ₸' : Math.round(v).toLocaleString('ru-RU') + ' ₸';
 
@@ -134,19 +136,28 @@ const ops = {
     await one('HSET', J(j.id), 'title', title, 'target', money(b.target), 'deadline', date(b.deadline));
   },
   async dep(u, b) {
-    const j = await jar(u, b.jar), a = money(b.a), id = newId();
+    const j = await jar(u, b.jar), id = newId(); let a = money(b.a);
+    const to = {}; let n = text(b.n, 80);
+    if (b.i) { const it = json(await one('HGET', I(j.id), idOk(b.i))); if (!it) throw new Err('Эту цель уже удалили', 404); to.i = b.i; to.g = it.g || ''; n = it.t; }
+    else if (b.g) { to.g = text(b.g, 40); n = to.g; }
     if (await one('HLEN', D(j.id)) >= MAX.deps) throw new Err('В этой копилке слишком много пополнений');
-    await one('HSET', D(j.id), id, JSON.stringify({ u: u.id, a, n: text(b.n, 80), at: Date.now() }));
+    if (b.out) {
+      const has = pile((await one('HVALS', D(j.id))).map(json), u.id, to.i, to.g);
+      if (has < a) throw new Err(`${n ? `На «${n}»` : 'Без цели'} отложено ${sh(Math.max(0, has))}. ${n ? 'Больше снять нельзя' : 'Выбери цель, с которой снять'}`);
+      a = -a;
+    }
+    await one('HSET', D(j.id), id, JSON.stringify({ u: u.id, a, n, at: Date.now(), ...to }));
     const others = Object.keys(j.m).filter(x => x !== u.id);
     if (others.length) {
       const s = await redis(others.map(x => ['HGET', `u:${x}`, 'notify']), false);
-      await Promise.allSettled(others.filter((_, i) => s[i] !== '0').map(x => send(x, `${u.name}: +${sh(a)} в копилку «${j.title}»`)));
+      await Promise.allSettled(others.filter((_, i) => s[i] !== '0').map(x => send(x, `${u.name}: ${a < 0 ? '−' : '+'}${sh(Math.abs(a))}, копилка «${j.title}»`)));
     }
     return { dep: id };
   },
   async undep(u, b) {
     const j = await jar(u, b.jar), d = json(await one('HGET', D(j.id), idOk(b.id)));
     if (d && d.u !== u.id && j.owner !== u.id) throw new Err('Удалить можно только своё пополнение', 403);
+    if (d && d.a > 0 && pile((await one('HVALS', D(j.id))).map(json), d.u, d.i, d.g) - d.a < 0) throw new Err('Эти деньги уже потрачены. Сначала удали трату');
     await one('HDEL', D(j.id), b.id);
   },
   async item(u, b) {
@@ -156,7 +167,9 @@ const ops = {
     const x = old || { g: '', f: '', s: 0, done: false, a: 0, o: Date.now() };
     if (b.t !== undefined) { x.t = text(b.t, 120); if (!x.t) throw new Err('Впиши название цели'); }
     if (b.a !== undefined) x.a = money(b.a, true);
+    if (b.g !== undefined) { const g = text(b.g, 40); if (old && g !== (x.g || '')) x.o = Date.now(); x.g = g; }
     if (b.done !== undefined) x.done = !!b.done;
+    if (b.in !== undefined) x.in = !!b.in;
     if (!x.t) throw new Err('Впиши название цели');
     await one('HSET', I(j.id), id, JSON.stringify(x));
   },
@@ -199,7 +212,7 @@ const ops = {
     for (const [k, v] of Object.entries(src)) {
       const m = k.match(/^(goals|deposits|settings)\/([\w-]{1,60})$/); if (!m || !v || typeof v !== 'object') continue;
       if (m[1] === 'settings' && v.target) c.push(['HSET', J(id), 'target', money(v.target)]);
-      if (m[1] === 'goals' && text(v.t, 120) && items++ < MAX.items) c.push(['HSET', I(id), m[2], JSON.stringify({ t: text(v.t, 120), a: money(v.a || 0, true), g: text(v.g, 40), f: text(v.f, 60), s: Math.min(6, Math.max(0, v.s | 0)), done: !!v.done, o: Number(v.o) || 0 })]);
+      if (m[1] === 'goals' && text(v.t, 120) && items++ < MAX.items) c.push(['HSET', I(id), m[2], JSON.stringify({ t: text(v.t, 120), a: money(v.a || 0, true), g: text(v.g, 40), f: text(v.f, 60), s: Math.min(6, Math.max(0, v.s | 0)), done: !!v.done, in: !!v.in, o: Number(v.o) || 0 })]);
       if (m[1] === 'deposits' && deps++ < 1000) c.push(['HSET', D(id), m[2], JSON.stringify({ u: u.id, a: money(v.a), n: text(v.n, 80), at: Number(v.at) || Date.now() })]);
     }
     if (!c.length) throw new Err('В коде нет целей');
@@ -236,7 +249,10 @@ async function cron(req, res) {
   for (let i = 0; i < ids.length; i += 20) {
     const r = await Promise.allSettled(ids.slice(i, i + 20).map(async id => {
       const p = await one('GET', `u:${id}:p`); if (!p) return;
-      const [t, d] = await redis([['HGET', J(p), 'target'], ['HVALS', D(p)]], false), sum = d.reduce((a, x) => a + (json(x)?.a || 0), 0);
+      const [t, d, itm] = await redis([['HGET', J(p), 'target'], ['HVALS', D(p)], ['HGETALL', I(p)]], false);
+      const deps = d.map(json).filter(Boolean), got = {}; let sum = 0;
+      for (const x of deps) { sum += x.a; if (x.i) got[x.i] = (got[x.i] || 0) + x.a; }
+      for (const [k, v] of Object.entries(obj(itm))) { const x = json(v); if (x?.done && !x.in) sum += Math.max(0, (x.a || 0) - (got[k] || 0)); }
       return send(id, `Неделя прошла. В копилке ${sh(sum)}${+t ? ' из ' + sh(+t) : ''}. Добавишь что-нибудь?`);
     }));
     sent += r.filter(x => x.value?.ok).length;
