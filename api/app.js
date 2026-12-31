@@ -179,6 +179,7 @@ const ops = {
     if (b.t !== undefined) { x.t = text(b.t, 120); if (!x.t) throw new Err('Впиши название цели'); }
     if (b.a !== undefined) x.a = money(b.a, true);
     if (b.g !== undefined) { const g = text(b.g, 40); if (old && g !== (x.g || '')) x.o = Date.now(); x.g = g; }
+    if (b.v !== undefined) { if (b.v) x.v = Date.now(); else delete x.v; } // избранное: чем позже отмечено, тем выше
     if (b.f !== undefined) x.f = emoji(b.f);
     if (b.done !== undefined) x.done = !!b.done;
     if (b.in !== undefined) x.in = !!b.in;
