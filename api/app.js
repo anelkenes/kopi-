@@ -90,10 +90,10 @@ async function state(u) {
     const [j, it, d, m] = r.slice(n * 4, n * 4 + 4).map(obj);
     if (!j.owner || !m[u.id]) return;
     const list = o => Object.entries(o).map(([k, v]) => ({ ...json(v), id: k }));
-    jars.push({ id, title: j.title, target: +j.target || 0, deadline: j.deadline || '', owner: j.owner, personal: id === mine, created: +j.created || 0,
+    jars.push({ id, title: j.title, target: +j.target || 0, deadline: j.deadline || '', owner: j.owner, personal: id === mine || !!j.personal, main: id === mine, created: +j.created || 0,
       items: list(it).sort((a, b) => a.o - b.o), deps: list(d).sort((a, b) => b.at - a.at), members: Object.entries(m).map(([k, name]) => ({ id: k, name })) });
   });
-  jars.sort((a, b) => b.personal - a.personal || a.created - b.created);
+  jars.sort((a, b) => b.main - a.main || a.created - b.created);
   const s = obj(r[r.length - 1]);
   return { me: { id: u.id, name: u.name, web: !!u.web, remind: s.remind === '1', notify: s.notify !== '0' }, jars };
 }
@@ -136,11 +136,11 @@ const ops = {
     const title = text(b.title, 60); if (!title) throw new Err('Впиши название');
     if (await one('SCARD', `u:${u.id}:j`) >= MAX.jars) throw new Err('Копилок уже максимум: ' + MAX.jars);
     const id = newId();
-    await redis([['HSET', J(id), 'title', title, 'target', money(b.target), 'deadline', date(b.deadline), 'owner', u.id, 'created', Date.now()], ['HSET', M(id), u.id, u.name], ['SADD', `u:${u.id}:j`, id]]);
+    await redis([['HSET', J(id), 'title', title, 'target', money(b.target), 'deadline', date(b.deadline), 'owner', u.id, 'created', Date.now(), ...(b.solo ? ['personal', 1] : [])], ['HSET', M(id), u.id, u.name], ['SADD', `u:${u.id}:j`, id]]);
     return { open: id };
   },
   async edit(u, b) {
-    const j = await jar(u, b.jar, true), title = j.personal ? j.title : text(b.title, 60) || j.title;
+    const j = await jar(u, b.jar, true), title = text(b.title, 60) || j.title;
     await one('HSET', J(j.id), 'title', title, 'target', money(b.target), 'deadline', date(b.deadline));
   },
   async dep(u, b) {
@@ -180,6 +180,7 @@ const ops = {
     if (b.a !== undefined) x.a = money(b.a, true);
     if (b.g !== undefined) { const g = text(b.g, 40); if (old && g !== (x.g || '')) x.o = Date.now(); x.g = g; }
     if (b.v !== undefined) { if (b.v) x.v = Date.now(); else delete x.v; } // избранное: чем позже отмечено, тем выше
+    if (b.by !== undefined) { x.by = date(b.by); if (!x.by) delete x.by; } // к какой дате накопить на эту цель
     if (b.f !== undefined) x.f = emoji(b.f);
     if (b.done !== undefined) x.done = !!b.done;
     if (b.in !== undefined) x.in = !!b.in;
@@ -228,7 +229,7 @@ const ops = {
     await leave(who, j);
     if (j.code) await redis([['DEL', 'i:' + j.code], ['HDEL', J(j.id), 'code']]); // старая ссылка больше не пускает
   },
-  async drop(u, b) { const j = await jar(u, b.jar, true); if (j.personal) throw new Err('Личную копилку удалить нельзя'); await dropJar(j.id, Object.keys(j.m), j.code); },
+  async drop(u, b) { const j = await jar(u, b.jar, true); if (j.id === await personal(u)) throw new Err('Главную копилку удалить нельзя'); await dropJar(j.id, Object.keys(j.m), j.code); },
   async prefs(u, b) {
     const c = [];
     if (b.remind !== undefined) c.push(['HSET', `u:${u.id}`, 'remind', b.remind ? 1 : 0], [b.remind ? 'SADD' : 'SREM', 'remind', u.id]);
@@ -236,11 +237,11 @@ const ops = {
     await redis(c);
   },
   async import(u, b) { // код копии из первой версии копилки
-    const id = await personal(u), src = b.data && typeof b.data === 'object' ? b.data : {}, c = []; let items = 0, deps = 0;
+    const id = await personal(u), src = b.data && typeof b.data === 'object' ? b.data : {}, c = [], had = obj(await one('HGETALL', I(id))); let items = 0, deps = 0;
     for (const [k, v] of Object.entries(src)) {
       const m = k.match(/^(goals|deposits|settings)\/([\w-]{1,60})$/); if (!m || !v || typeof v !== 'object') continue;
       if (m[1] === 'settings' && v.target) c.push(['HSET', J(id), 'target', money(v.target)]);
-      if (m[1] === 'goals' && text(v.t, 120) && items++ < MAX.items) c.push(['HSET', I(id), m[2], JSON.stringify({ t: text(v.t, 120), a: money(v.a || 0, true), g: text(v.g, 40), f: text(v.f, 60), s: Math.min(6, Math.max(0, v.s | 0)), done: !!v.done, in: !!v.in, o: Number(v.o) || 0 })]);
+      if (m[1] === 'goals' && text(v.t, 120) && items++ < MAX.items) { const q = json(had[m[2]]) || {}; c.push(['HSET', I(id), m[2], JSON.stringify({ ...(q.p && { p: q.p }), ...(q.v && { v: q.v }), ...(q.by && { by: q.by }), t: text(v.t, 120), a: money(v.a || 0, true), g: text(v.g, 40), f: text(v.f, 60), s: Math.min(6, Math.max(0, v.s | 0)), done: !!v.done, in: !!v.in, o: Number(v.o) || 0 })]); } // фото и сердечко уже существующей цели остаются
       if (m[1] === 'deposits' && deps++ < 1000) c.push(['HSET', D(id), m[2], JSON.stringify({ u: u.id, a: money(v.a), n: text(v.n, 80), at: Number(v.at) || Date.now() })]);
     }
     if (!c.length) throw new Err('В коде нет целей');
